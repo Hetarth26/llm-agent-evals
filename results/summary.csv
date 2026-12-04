@@ -1,0 +1,4 @@
+variant,cases,router_accuracy_%,efficient_paths_%,analysis_correct_%,answer_correct_%,avg_latency_s,errors
+v1,45,82.2,84.4,66.7,100.0,6.19,0
+v2,45,93.3,100.0,100.0,100.0,4.76,0
+v3,45,93.3,91.1,91.7,97.6,7.19,0

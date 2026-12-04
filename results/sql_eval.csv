@@ -1,0 +1,72 @@
+id,question,sql,sql_label,detail
+1,What was total revenue for store 101 in January 2025?,"SELECT SUM(revenue) AS total_revenue
+FROM sales
+WHERE store_id = 101 AND date >= '2025-01-01' AND date < '2025-02-01';",correct,gold=['3540.59'] got_rows=1
+2,How many units of Snacks were sold across all stores in February 2025?,"SELECT SUM(units_sold) AS total_units_sold
+FROM sales
+WHERE category = 'Snacks' AND date >= '2025-02-01' AND date < '2025-03-01';",correct,gold=['1621.0'] got_rows=1
+3,Which store had the highest total revenue in Q1 2025?,"SELECT store_id
+FROM sales
+WHERE date >= '2025-01-01' AND date < '2025-04-01'
+GROUP BY store_id
+ORDER BY SUM(revenue) DESC
+LIMIT 1;",correct,gold=['103.0'] got_rows=1
+4,How many transactions in store 102 were on promotion?,"SELECT COUNT(*) AS transactions_on_promo
+FROM sales
+WHERE store_id = 102 AND on_promo = TRUE;",correct,gold=['123.0'] got_rows=1
+5,Which product category has the lowest total revenue?,"SELECT category
+FROM sales
+GROUP BY category
+ORDER BY SUM(revenue) ASC
+LIMIT 1;",correct,gold=['beverages'] got_rows=1
+6,Compare revenue from promotional vs non-promotional sales and tell me what that suggests.,"SELECT 
+    on_promo,
+    SUM(revenue) AS total_revenue,
+    SUM(units_sold) AS total_units_sold
+FROM 
+    sales
+WHERE 
+    date >= '2025-01-01' AND date <= '2025-03-31'
+GROUP BY 
+    on_promo;",correct,"gold=['24031.1', '9837.92'] got_rows=2"
+7,"What are the top 3 SKUs by units sold in March 2025, and what trends do you see?","SELECT sku, SUM(units_sold) AS total_units_sold
+FROM sales
+WHERE date >= '2025-03-01' AND date < '2025-04-01'
+GROUP BY sku
+ORDER BY total_units_sold DESC
+LIMIT 3;",correct,"gold=['bak-croissant', 'dai-cheese', 'dai-yoghurt'] got_rows=3"
+8,Show monthly revenue for store 103 in Q1 2025 and describe the trend.,"SELECT 
+    strftime('%Y-%m', date) AS month,
+    SUM(revenue) AS total_revenue
+FROM 
+    sales
+WHERE 
+    store_id = 103 AND 
+    date >= '2025-01-01' AND 
+    date < '2025-04-01'
+GROUP BY 
+    month
+ORDER BY 
+    month;",correct,"gold=['3524.77', '4225.9', '4299.92'] got_rows=3"
+9,Why did Beverages revenue change between January and February 2025?,"SELECT 
+    DATE_TRUNC('month', date) AS month,
+    SUM(revenue) AS total_revenue
+FROM 
+    sales
+WHERE 
+    category = 'Beverages' 
+    AND date >= '2025-01-01' 
+    AND date < '2025-03-01'
+GROUP BY 
+    month
+ORDER BY 
+    month;",correct,"gold=['1454.36', '2284.22'] got_rows=2"
+11,What was total revenue for store 999 in January 2025?,"SELECT SUM(revenue) AS total_revenue
+FROM sales
+WHERE store_id = 999 AND date >= '2025-01-01' AND date < '2025-02-01';",correct,gold=['None'] got_rows=1
+12,How much revenue did store 101 make in June 2025?,"SELECT SUM(revenue) AS total_revenue
+FROM sales
+WHERE store_id = 101 AND date >= '2025-06-01' AND date < '2025-07-01';",correct,gold=['None'] got_rows=1
+15,What was total revenue for store 102 in February?,"SELECT SUM(revenue) AS total_revenue
+FROM sales
+WHERE store_id = 102 AND date >= '2025-02-01' AND date < '2025-03-01';",correct,gold=['3334.97'] got_rows=1
