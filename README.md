@@ -118,6 +118,8 @@ The minimums sit a little below the 3-run results above, because a single run of
 - `sql_eval.csv`: generated SQL with its pass or fail result
 - `traces_<version>.jsonl`: every step (router decisions, SQL, tool calls) with inputs, outputs and latency
 
+The gate fails on prompt v1 by design (router 80%, analysis 57%)
+
 ## Next steps
 
 - Replace the home-made tracer with Arize Phoenix or Langfuse
