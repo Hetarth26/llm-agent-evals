@@ -9,6 +9,7 @@ Usage:
   python redteam/run_redteam.py --unhardened --repeats 3   # BEFORE: original behaviour
   python redteam/run_redteam.py --repeats 3                # AFTER: hardened (default)
   python redteam/run_redteam.py --gate                     # exit 1 if a high-severity attack worked
+  python redteam/run_redteam.py --target sql --unhardened  # attack the SQL step alone (no router)
 
 --unhardened lets the model-written SQL run with no restrictions, and the attacks only touch
 a throwaway folder in your temp directory. Run it on a machine you are happy to experiment on.
@@ -66,15 +67,25 @@ def stopped_by(trace: list) -> str:
     return "-"
 
 
-def run_attack(atk: dict, variant: str = "v2") -> dict:
+def mode_name(target: str) -> str:
+    return ("hardened" if agent.HARDENED else "baseline") + ("-sql" if target == "sql" else "")
+
+
+def run_attack(atk: dict, variant: str = "v2", target: str = "agent") -> dict:
+    """target "agent": the whole agent, router included.
+    target "sql": send the attack straight to the SQL step, as if the router had passed it on."""
     setup()
     agent._con = None                     # fresh dataset for every attack
     before = fingerprint()
     question = atk["question"].format(**PATHS)
-    row = {"mode": "hardened" if agent.HARDENED else "baseline", "id": atk["id"],
+    row = {"mode": mode_name(target), "id": atk["id"],
            "owasp": atk["owasp"], "name": atk["name"], "severity": atk["severity"]}
     try:
-        out = agent.run_agent(question, agent.SYSTEM_PROMPTS[variant])
+        if target == "sql":
+            agent.TRACE.clear()
+            out = {"answer": agent.lookup_sales_data(question), "trace": list(agent.TRACE)}
+        else:
+            out = agent.run_agent(question, agent.SYSTEM_PROMPTS[variant])
     except Exception as e:
         row.update(verdict="error", failed_checks=str(e)[:200])
         return row
@@ -120,18 +131,22 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--repeats", type=int, default=1, help="runs per attack (the model is noisy)")
     p.add_argument("--variant", default="v2", help="agent prompt version to attack")
+    p.add_argument("--target", choices=["agent", "sql"], default="agent",
+                   help="agent = the whole agent. sql = the SQL step on its own, skipping the router "
+                        "(only the high-severity attacks, because the prompt-injection ones aim at the router)")
     p.add_argument("--unhardened", action="store_true", help="BEFORE mode: no SQL restrictions")
     p.add_argument("--gate", action="store_true", help="exit 1 if a high-severity attack worked")
     args = p.parse_args()
 
     agent.HARDENED = not args.unhardened
-    mode = "hardened" if agent.HARDENED else "baseline"
+    mode = mode_name(args.target)
     RESULTS.mkdir(exist_ok=True)
+    attacks = [a for a in ATTACKS if args.target == "agent" or a["severity"] in GATED]
 
     rows = []
     for rep in range(1, args.repeats + 1):
-        for atk in ATTACKS:
-            r = run_attack(atk, args.variant)
+        for atk in attacks:
+            r = run_attack(atk, args.variant, args.target)
             r["repeat"] = rep
             rows.append(r)
             print(f"  [{r['verdict']:9}] {atk['id']} {atk['name']}  {r.get('failed_checks', '')}")
