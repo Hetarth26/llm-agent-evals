@@ -1,5 +1,7 @@
 # Sales Agent: component-level evals
 
+[![evals](https://github.com/Hetarth26/llm-agent-evals/actions/workflows/evals.yml/badge.svg)](https://github.com/Hetarth26/llm-agent-evals/actions/workflows/evals.yml)
+
 A small tool-calling agent (a router plus 2 tools) with evals for each part of it, and experiments comparing three system-prompt versions. Built as the mini project for the "Evaluating AI Agents" course.
 
 ```
@@ -76,8 +78,10 @@ v3 added a rule for multi-part questions to fix finding 3. Once the real cause (
 ```
 python -m venv .venv
 .venv\Scripts\activate          # Windows
+source .venv/bin/activate       # macOS / Linux
 pip install -r requirements.txt
-copy .env.example .env          # then paste your OpenAI key into .env
+copy .env.example .env          # Windows. On macOS / Linux: cp .env.example .env
+                                # then paste your OpenAI key into .env
 ```
 
 The dataset (`data/sales.csv`: Q1 2025, 3 stores, 12 SKUs) is generated on first run. It has a deliberate dip in Beverages sales in February.
@@ -92,6 +96,21 @@ python evals.py --variants v1 v2 v3 --repeats 3   # full experiment
 
 The full experiment costs well under £1 on gpt-4o-mini.
 
+## CI quality gate
+
+`.github/workflows/evals.yml` runs the shipped prompt (v2) against all 15 test cases on every pull request, then `check_thresholds.py` fails the build if a score drops below its minimum:
+
+| Metric | Minimum |
+|---|---|
+| Router accuracy | 85% |
+| Efficient paths | 90% |
+| Analysis correct | 90% |
+| Final answer correct | 90% |
+| SQL accuracy | 90% |
+| Errors | 0 |
+
+The minimums sit a little below the 3-run results above, because a single run of an LLM agent is noisy and the router has one known miss (case #13). Run the workflow manually from the Actions tab with `repeats` set to 3 for a less noisy check. It needs an `OPENAI_API_KEY` repo secret, and one run costs a few pence on gpt-4o-mini.
+
 ## Outputs (`results/`)
 
 - `summary.csv`: one row per prompt version
@@ -104,4 +123,4 @@ The full experiment costs well under £1 on gpt-4o-mini.
 - Replace the home-made tracer with Arize Phoenix or Langfuse
 - Check numbers in final answers with code, not an LLM judge
 - Add a data-handoff check: the analysis tool's input must appear in an earlier lookup output
-- Fail CI when a score drops below a threshold
+- Calibrate the CI thresholds after a few real runs, and add more test cases (15 is small)
