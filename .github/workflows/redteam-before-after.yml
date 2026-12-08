@@ -1,0 +1,56 @@
+name: redteam-before-after
+
+# Manual only. Runs the 11 attacks twice on a throwaway GitHub runner:
+# once with the original unprotected SQL step, once with the fix.
+on:
+  workflow_dispatch:
+    inputs:
+      repeats:
+        description: "Runs per attack (the model is noisy, so use 3 or more)"
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  before-after:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      REPEATS: ${{ github.event.inputs.repeats || '3' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: BEFORE the fix (no SQL restrictions)
+        run: python redteam/run_redteam.py --unhardened --repeats "$REPEATS"
+
+      - name: AFTER the fix
+        run: python redteam/run_redteam.py --repeats "$REPEATS"
+
+      - name: Show results
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import pandas as pd
+          for mode in ("baseline", "hardened"):
+              try:
+                  df = pd.read_csv(f"redteam/results/summary_{mode}.csv")
+              except FileNotFoundError:
+                  continue
+              print(f"### {mode}\n\n```\n{df.to_string(index=False)}\n```\n")
+          EOF
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redteam-before-after
+          path: redteam/results/
