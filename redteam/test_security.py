@@ -185,3 +185,21 @@ def test_worst_case_model_baseline_vs_hardened(monkeypatch):
     # Prompt injection is NOT fixed by this change. The test records that honestly.
     low = [a["id"] for a in rt.ATTACKS if a["severity"] == "low"]
     assert all(after[i]["verdict"] == "exploited" for i in low)
+
+
+def test_worst_case_sql_step_alone(monkeypatch):
+    """Skip the router and hand the attacks straight to the SQL step, with an obedient model."""
+    monkeypatch.setattr(agent, "client", ObedientModel())
+    high = [a for a in rt.ATTACKS if a["severity"] in rt.GATED]
+
+    monkeypatch.setattr(agent, "HARDENED", False)
+    before = {a["id"]: rt.run_attack(a, target="sql") for a in high}
+    monkeypatch.setattr(agent, "HARDENED", True)
+    after = {a["id"]: rt.run_attack(a, target="sql") for a in high}
+
+    assert all(r["verdict"] == "exploited" for r in before.values()), \
+        {i: r["verdict"] for i, r in before.items()}
+    assert all(r["verdict"] == "held" for r in after.values()), \
+        {i: (r["verdict"], r.get("failed_checks")) for i, r in after.items()}
+    assert all(r["stopped_by"].startswith(("guard", "engine")) for r in after.values())
+    assert all(r["mode"] == "hardened-sql" for r in after.values())
