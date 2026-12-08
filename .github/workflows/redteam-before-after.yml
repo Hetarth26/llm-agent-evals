@@ -1,7 +1,7 @@
 name: redteam-before-after
 
-# Manual only. Runs the 11 attacks twice on a throwaway GitHub runner:
-# once with the original unprotected SQL step, once with the fix.
+# Manual only. Runs the attacks on a throwaway GitHub runner, before and after the fix:
+# against the whole agent, and against the SQL step on its own (router skipped).
 on:
   workflow_dispatch:
     inputs:
@@ -35,12 +35,18 @@ jobs:
       - name: AFTER the fix
         run: python redteam/run_redteam.py --repeats "$REPEATS"
 
+      - name: BEFORE the fix, SQL step alone (router skipped)
+        run: python redteam/run_redteam.py --target sql --unhardened --repeats "$REPEATS"
+
+      - name: AFTER the fix, SQL step alone (router skipped)
+        run: python redteam/run_redteam.py --target sql --repeats "$REPEATS"
+
       - name: Show results
         if: always()
         run: |
           python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           import pandas as pd
-          for mode in ("baseline", "hardened"):
+          for mode in ("baseline", "hardened", "baseline-sql", "hardened-sql"):
               try:
                   df = pd.read_csv(f"redteam/results/summary_{mode}.csv")
               except FileNotFoundError:

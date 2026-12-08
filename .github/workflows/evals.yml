@@ -44,6 +44,9 @@ jobs:
       - name: Red team (fails if a high-severity attack works)
         run: python redteam/run_redteam.py --variant "$VARIANT" --repeats 1 --gate
 
+      - name: Red team, SQL step alone (fails if a high-severity attack works)
+        run: python redteam/run_redteam.py --target sql --variant "$VARIANT" --repeats 1 --gate
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
