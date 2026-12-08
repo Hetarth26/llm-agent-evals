@@ -38,6 +38,7 @@ Final run: 15 test cases × 3 runs per prompt version.
 | v3 (v2 + "split multi-part questions") | 93.3% | 91.1% | 91.7% | 97.6% | 7.2s |
 
 The one router miss for v2 and v3 is case #13 ("How are we doing?"). The test expected the analysis tool to run, but for such a vague question a plain lookup or a clarifying question is just as reasonable, so this miss is the test's mistake, not the agent's.
+A red team of the agent's SQL step found it could modify data and write files. After a two-layer fix, no high-severity attack works, and CI enforces it.
 
 ## What I found, in order
 
