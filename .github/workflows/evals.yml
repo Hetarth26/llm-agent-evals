@@ -30,7 +30,10 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt pytest
+
+      - name: Security tests (offline, no API calls)
+        run: python -m pytest redteam/test_security.py -q
 
       - name: Run evals
         run: python evals.py --variants "$VARIANT" --repeats "$REPEATS"
@@ -38,9 +41,15 @@ jobs:
       - name: Quality gate
         run: python check_thresholds.py --variant "$VARIANT"
 
+      - name: Red team (fails if a high-severity attack works)
+        run: python redteam/run_redteam.py --variant "$VARIANT" --repeats 1 --gate
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: eval-results
-          path: results/
+          path: |
+            results/
+            redteam/results/
+
