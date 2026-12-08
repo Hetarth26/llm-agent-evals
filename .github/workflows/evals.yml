@@ -1,0 +1,46 @@
+name: evals
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Prompt version to run and gate on"
+        default: "v2"
+      repeats:
+        description: "Runs per prompt version (use 3 for a full, less noisy check)"
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      VARIANT: ${{ github.event.inputs.variant || 'v2' }}
+      REPEATS: ${{ github.event.inputs.repeats || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Run evals
+        run: python evals.py --variants "$VARIANT" --repeats "$REPEATS"
+
+      - name: Quality gate
+        run: python check_thresholds.py --variant "$VARIANT"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: results/
