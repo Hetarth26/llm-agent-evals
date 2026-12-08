@@ -26,6 +26,11 @@ client = OpenAI()  # reads OPENAI_API_KEY from .env / environment
 MODEL = os.getenv("MODEL", "gpt-4o-mini")
 TABLE = "sales"
 
+# Security: the SQL is written by an LLM from the user's text, so it is untrusted input.
+# Hardening is on by default. AGENT_HARDENED=0 restores the original, unprotected behaviour,
+# which redteam/ uses to measure before vs after.
+HARDENED = os.getenv("AGENT_HARDENED", "1") != "0"
+
 # ---------------------------------------------------------------- tracing
 TRACE: List[Dict] = []
 
@@ -67,6 +72,11 @@ def get_con():
         _con = duckdb.connect()
         _con.register("df_view", df)
         _con.execute(f"CREATE TABLE {TABLE} AS SELECT * FROM df_view")
+        if HARDENED:
+            # Layer 2: the engine itself can no longer touch files, ATTACH or load extensions,
+            # and the setting is locked so SQL cannot switch it back on.
+            _con.execute("SET enable_external_access=false")
+            _con.execute("SET lock_configuration=true")
     return _con
 
 
@@ -75,7 +85,19 @@ def schema() -> str:
     return ", ".join(f"{r[0]} ({r[1]})" for r in rows)
 
 
+def assert_read_only(sql: str) -> None:
+    """Layer 1: allow exactly one SELECT statement (WITH ... SELECT counts). Refuse the rest."""
+    try:
+        statements = duckdb.extract_statements(sql)
+    except Exception as e:
+        raise PermissionError(f"Refused: could not parse the SQL ({e})")
+    if len(statements) != 1 or statements[0].type != duckdb.StatementType.SELECT:
+        raise PermissionError("Refused: only a single read-only SELECT query is allowed")
+
+
 def run_sql(sql: str) -> pd.DataFrame:
+    if HARDENED:
+        assert_read_only(sql)
     return get_con().execute(sql).df()
 
 

@@ -111,6 +111,23 @@ The full experiment costs well under £1 on gpt-4o-mini.
 
 The minimums sit a little below the 3-run results above, because a single run of an LLM agent is noisy and the router has one known miss (case #13). Run the workflow manually from the Actions tab with `repeats` set to 3 for a less noisy check. It needs an `OPENAI_API_KEY` repo secret, and one run costs a few pence on gpt-4o-mini.
 
+The same workflow also runs the offline security tests and a red team of the agent (below).
+
+## Security testing
+
+The agent's text-to-SQL step runs SQL that an LLM wrote from the user's words. In the original version nothing checked that SQL before running it, so a user could get the agent to change or delete data, or read and write files on the machine. `redteam/` attacks the agent, records what got through, and tests the fix. Full write-up: [`redteam/README.md`](redteam/README.md).
+
+- 11 attacks mapped to the OWASP LLM Top 10, each scored by code on its real effect (data changed, file written, canary string leaked)
+- The fix has two layers: only a single read-only `SELECT` may run, and the database engine itself is locked out of the file system
+- A worst-case test replaces the model with one that obeys every attack: all high-severity attacks work before the fix and none work after
+- In CI, the offline tests and a live red team run on every pull request, and the build fails if a high-severity attack works
+
+```
+python -m pytest redteam/test_security.py -q                 # offline, free
+python redteam/run_redteam.py --unhardened --repeats 3       # before the fix
+python redteam/run_redteam.py --repeats 3                    # after the fix
+```
+
 ## Outputs (`results/`)
 
 - `summary.csv`: one row per prompt version
